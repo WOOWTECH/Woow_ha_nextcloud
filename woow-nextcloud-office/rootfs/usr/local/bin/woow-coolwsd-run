@@ -18,6 +18,8 @@ descendants() {
 
 on_term() {
   term=1
+  # TERM before child=$! has run: remember it and handle it once coolwsd's PID is known.
+  [[ -n "$child" ]] || { pending=1; return; }
   if curl -fsS -o /dev/null -m 2 "$ready_url" 2>/dev/null; then
     kill -TERM "$child" 2>/dev/null
   else
@@ -31,9 +33,14 @@ on_term() {
   fi
 }
 
+# The trap goes in before coolwsd starts: a TERM arriving earlier would kill this script with the
+# default action and leave coolwsd running where s6 no longer sees it.
+child=
+pending=
+trap on_term TERM
 "$@" &
 child=$!
-trap on_term TERM
+[[ -z "$pending" ]] || on_term
 while :; do
   term=
   wait "$child"

@@ -122,6 +122,21 @@ class Wrapper(unittest.TestCase):
         self.assertEqual(proc.returncode, 128 + signal.SIGKILL)
 
 
+class TermBeforeChildIsKnown(unittest.TestCase):
+    # A SIGTERM that arrives before the TERM trap exists would kill the wrapper with the default
+    # action and leave coolwsd running where s6 can no longer see it (still holding port 9980).
+    # The window is microseconds wide, so no timing test can hit it reliably; check the order instead.
+    def test_trap_is_set_before_coolwsd_is_started(self):
+        text = WRAPPER.read_text()
+        self.assertLess(text.index('trap on_term TERM'), text.index('"$@" &'))
+
+    def test_term_before_the_pid_is_known_is_handled_once_it_is(self):
+        # bash runs the trap between commands, so it can run before child=$! has been set.
+        text = WRAPPER.read_text()
+        self.assertIn('child=\n', text[:text.index('trap on_term TERM')])
+        self.assertIn('[[ -z "$pending" ]] || on_term', text[text.index('child=$!'):])
+
+
 class RunScript(unittest.TestCase):
     def test_svc_coolwsd_runs_coolwsd_under_the_wrapper(self):
         text = RUN.read_text()
