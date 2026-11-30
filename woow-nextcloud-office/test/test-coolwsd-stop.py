@@ -109,8 +109,12 @@ class Wrapper(unittest.TestCase):
         self.assertNotIn('ERROR', out)
 
     def test_exit_code_of_coolwsd_is_passed_on(self):
-        proc, _ = self.start(ready=True, exit_with=3)
+        proc, d = self.start(ready=True, exit_with=3)
         proc.communicate(timeout=10)
+        # The stub exits without stopping its child; don't leave it running.
+        grandchild = int((d / 'grandchild').read_text())
+        if alive(grandchild):
+            os.kill(grandchild, signal.SIGKILL)
         self.assertEqual(proc.returncode, 3)
 
     def test_coolwsd_killed_from_outside_is_reported_as_such(self):
@@ -135,6 +139,9 @@ class TermBeforeChildIsKnown(unittest.TestCase):
         text = WRAPPER.read_text()
         self.assertIn('child=\n', text[:text.index('trap on_term TERM')])
         self.assertIn('[[ -z "$pending" ]] || on_term', text[text.index('child=$!'):])
+        # Without this guard on_term would run `kill ""` and still leave coolwsd orphaned.
+        on_term = text[text.index('on_term() {'):]
+        self.assertLess(on_term.index('[[ -n "$child" ]] || { pending=1; return; }'), on_term.index('curl'))
 
 
 class RunScript(unittest.TestCase):
