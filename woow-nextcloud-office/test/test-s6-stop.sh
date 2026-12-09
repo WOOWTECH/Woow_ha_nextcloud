@@ -104,20 +104,25 @@ done
 [[ -n "$ok" ]] || fail "boot 2: richdocuments not enabled or WOPI settings wrong"
 echo "richdocuments enabled, WOPI settings OK"
 # 4. Collabora's admin console is not served on port 8000, the public URL, even with its own login
-# (0.2.11); editing paths reach coolwsd unchanged (same status as asking coolwsd directly); with
-# ENABLE_COLLABORA_ADMIN false Collabora does not accept COLLABORA_ADMIN_PASS. Status codes only.
+# (0.2.11), hex-encoded cool/0x<hex> forms included; editing paths reach coolwsd unchanged (same status
+# as asking coolwsd directly) and the editor keeps hex URLs off; with ENABLE_COLLABORA_ADMIN false
+# Collabora does not accept COLLABORA_ADMIN_PASS. Status codes, plus one attribute of cool.html.
 code() { docker exec "$NAME" curl -s --path-as-is -o /dev/null -w '%{http_code}' "$@"; }
 ws=(-H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==')
 admin="$(jq -r '.COLLABORA_ADMIN_USER + ":" + .COLLABORA_ADMIN_PASS' "$work/data/options.json")"
 hash=$(docker exec "$NAME" curl -fsS http://127.0.0.1:9980/hosting/discovery | grep -oE '/browser/[0-9a-f]+/cool\.html' | sort -u | head -n1 | cut -d/ -f3 || true)
 [[ -n "$hash" ]] || fail "no /browser/<hash>/cool.html in coolwsd's discovery"
 for path in /collabora-admin/ /browser/dist/admin/admin.html "/browser/$hash/admin/admin.html" "/browser/$hash/admin/adminSettings.html" \
-            /cool/getMetrics '/cool/?getMetrics' /cool/0x6765744d657472696373; do
+            /cool/getMetrics '/cool/?getMetrics' /cool/0x6765744d657472696373 /cool/0xabc/getMetrics \
+            /browser/dist/cool/0x2e2e2f61646d696e/admin.html "/browser/$hash/cool/0x2e2e2f61646d696e/adminSettings.html"; do
   [[ "$(code -u "$admin" "http://127.0.0.1:8000$path")" == 404 ]] || fail "port 8000 $path is not 404"
 done
-for path in /cool/adminws '/cool/?adminws' /cool/0x61646d696e7773 /cool/adminws/../../hosting/discovery; do
+for path in /cool/adminws '/cool/?adminws' /cool/0x61646d696e7773 /cool/adminws/../../hosting/discovery /cool/0x1/adminws; do
   [[ "$(code "${ws[@]}" "http://127.0.0.1:8000$path")" == 404 ]] || fail "port 8000 $path (websocket) is not 404"
 done
+# Port 8000 refuses cool/0x<hex> URIs; the editor uses them only with hexify_embedded_urls, kept off by svc-coolwsd.
+page=$(docker exec "$NAME" curl -fsS "http://127.0.0.1:9980/browser/$hash/cool.html") || fail "coolwsd's cool.html did not load"
+grep -qE 'data-hexify-url[[:space:]]*=[[:space:]]*"false"' <<<"$page" || fail "coolwsd's cool.html does not say data-hexify-url=\"false\""
 for path in /hosting/discovery /hosting/capabilities; do
   [[ "$(code "http://127.0.0.1:8000$path")" == 200 ]] || fail "port 8000 $path is not 200"
 done

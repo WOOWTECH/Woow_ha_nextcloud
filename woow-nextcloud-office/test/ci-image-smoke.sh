@@ -30,10 +30,12 @@ python3 -c "import json,sys; s=json.loads(sys.argv[1]); assert s['installed'] an
 docker exec nc-smoke nginx -t
 code() { docker exec nc-smoke curl -s --path-as-is -o /dev/null -w '%{http_code}' "http://127.0.0.1:8000$1"; }
 for path in /collabora-admin/ /browser/dist/admin/admin.html /browser/0123abcd/admin/admin.html /cool/adminws '/cool/?adminws' \
-            /cool/getMetrics /cool/0x61646d696e7773 /cool/adminws/../../hosting/discovery; do
+            /cool/getMetrics /cool/0x61646d696e7773 /cool/adminws/../../hosting/discovery \
+            /cool/0x1/adminws /cool/0xabc/getMetrics /browser/dist/cool/0x2e2e2f61646d696e/admin.html /cool/0x68747470/ws; do
   [[ "$(code "$path")" == 404 ]] || { echo "port 8000 $path: expected 404" >&2; exit 1; }
 done
-for path in /hosting/discovery /hosting/capabilities /browser/0123abcd/admin/adminIntegratorSettings.html /browser/0123abcd/cool.html /cool/0x68747470/ws; do
+for path in /hosting/discovery /hosting/capabilities /browser/0123abcd/admin/adminIntegratorSettings.html /browser/0123abcd/cool.html \
+            '/cool/https%3A%2F%2Fnextcloud.ci.invalid%2Findex.php%2Fapps%2Frichdocuments%2Fwopi%2Ffiles%2F1_oc/ws?WOPISrc=x&compat=/ws'; do
   [[ "$(code "$path")" == 502 ]] || { echo "port 8000 $path: expected 502 (proxied to Collabora)" >&2; exit 1; }
 done
 if docker exec nc-smoke grep -rqi authorization /etc/nginx/nginx.conf /etc/nginx/conf.d; then echo "nginx sets an Authorization header" >&2; exit 1; fi

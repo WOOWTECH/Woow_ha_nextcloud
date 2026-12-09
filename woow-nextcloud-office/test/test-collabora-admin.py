@@ -9,9 +9,15 @@ Now nginx adds no credentials to any request, and port 8000 answers 404 for the 
 - the admin websocket and metrics (/cool/adminws, /cool/getMetrics). Collabora routes /cool/ on the raw
   request URI, splitting path and query alike (/cool/?adminws) after decoding /cool/0x<hex>, so nginx
   checks $request_uri, for every location (/cool/adminws/../../hosting/x is routed to /hosting/ by nginx).
+- any URI containing Collabora's hex form cool/0x<hex>, on the three locations that proxy to Collabora:
+  Collabora rewrites it before routing (an undecodable token is dropped), so no list of decoded forms
+  can keep up; the editor only uses it with hexify_embedded_urls, which svc-coolwsd keeps off.
 Editing (/cool/ websockets, /browser/ files, /hosting/discovery, /hosting/capabilities) is proxied as
-before. ENABLE_COLLABORA_ADMIN decides whether Collabora's own login works: off sets a random password
-on every start; the console stays enabled because the settings page above needs its admin-bundle.js.
+before, and Nextcloud's own paths are not affected by the hex rule. ENABLE_COLLABORA_ADMIN decides
+whether Collabora's own login works: off leaves the admin username empty (Collabora then refuses every
+admin login before it checks any password) in coolwsd.xml and on coolwsd's command line, which outranks
+the file, plus a random password; a failed write stops the script. The console stays enabled because
+the settings page above needs its admin-bundle.js.
 
 The real scripts run with stubbed commands in a temp directory. No nginx binary is needed: the rendered
 configuration is parsed and requests are matched with nginx's location rules (exact, longest prefix,
@@ -176,27 +182,35 @@ def nginx_uri(raw):
     return '/' + '/'.join(out)
 
 
+def if_matches(args, raw):
+    """`if ($request_uri ~* "...")`, the only kind of `if` in these configurations."""
+    var, op, regex = args[0].lstrip('('), args[1], args[2]
+    assert var == '$request_uri' and op in ('~', '~*') and args[3:] == [')'], args
+    return re.search(regex, raw, re.I if op == '~*' else 0) is not None
+
+
 def route(block, raw):
     """What the server does with a request: ('return', code), ('proxy', upstream), ('fastcgi', ...), ..."""
-    for name, args, children in block:  # server-level rewrite phase: `if ($request_uri ~* "...")`
-        if name == 'if':
-            var, op, regex = args[0].lstrip('('), args[1], args[2]
-            assert var == '$request_uri' and op in ('~', '~*') and args[3:] == [')'], args
-            if re.search(regex, raw, re.I if op == '~*' else 0):
-                return action(children)
+    for name, args, children in block:  # server-level rewrite phase
+        if name == 'if' and if_matches(args, raw):
+            return action(children, raw)
     loc, _ = find(block, nginx_uri(raw))
     assert loc is not None, raw
-    return action(loc[2])
+    return action(loc[2], raw)
 
 
-def action(directives):
-    for name, args, _ in directives:
+def action(directives, raw):
+    """The location's rewrite phase (`if`, `return`, `rewrite`, in order), then its content handler."""
+    for name, args, children in directives:
+        if name == 'if' and if_matches(args, raw):
+            return action(children, raw)
         if name == 'return':
             return ('return', args[0])
-        if name in ('proxy_pass', 'fastcgi_pass'):
-            return (name.split('_')[0], args[0])
         if name == 'rewrite':
             return ('rewrite', args[1])
+    for name, args, _ in directives:
+        if name in ('proxy_pass', 'fastcgi_pass'):
+            return (name.split('_')[0], args[0])
     return ('static', None)
 
 
@@ -226,8 +240,34 @@ EDITING_PATHS = [
     f'/browser/{HASH}/admin/css/adminIntegratorSettings.css', f'/browser/{HASH}/admin/images/Compact.svg',
     '/cool/https%3A%2F%2Fcloud.example.invalid%2Findex.php%2Fapps%2Frichdocuments%2Fwopi%2Ffiles%2F12_oc/ws'
     '?WOPISrc=https%3A%2F%2Fcloud.example.invalid%2Findex.php%2Fapps%2Frichdocuments%2Fwopi%2Ffiles%2F12_oc&compat=/ws',
-    '/cool/0x68747470733a2f2f636c6f75642e6578616d706c652e696e76616c6964/ws?WOPISrc=x&compat=/ws',
     '/cool/clipboard?WOPISrc=x&ServerId=1&ViewId=0&Tag=t', '/cool/media?WOPISrc=x&Tag=t',
+    # The editor's fallback without websockets (proxy socket): the websocket URL + /<session>/<command>/<serial>,
+    # the session a hex string.
+    '/cool/https%3A%2F%2Fcloud.example.invalid%2Findex.php%2Fapps%2Frichdocuments%2Fwopi%2Ffiles%2F12_oc/ws'
+    '?WOPISrc=https%3A%2F%2Fcloud.example.invalid%2Findex.php%2Fapps%2Frichdocuments%2Fwopi%2Ffiles%2F12_oc'
+    '&compat=/ws/0f1e2d3c4b5a6978/write/3',
+]
+
+# Collabora decodes cool/0x<hex> wherever it appears in the raw URI, before routing, and drops a token it
+# cannot decode; the editor sends that form only with hexify_embedded_urls, which svc-coolwsd keeps off.
+# So every Collabora-bound URI containing it answers 404 (in any case), however it is built.
+HEX_PATHS = [
+    '/cool/0x1/adminws', '/cool/0xabc/getMetrics', '/cool/0xZ/getMetrics', '/cool/0xabc/adminws?x',
+    '/browser/dist/cool/0x2e2e2f61646d696e/admin.html', f'/browser/{HASH}/cool/0x2e2e2f61646d696e/adminSettings.html',
+    '/browser/dist/cool/0x2e2e2f61646d696e/adminIntegratorSettings.html', '/browser/dist/xcool/0x2e2e2f/admin.html',
+    '/cool/0x68747470733a2f2f636c6f75642e6578616d706c652e696e76616c6964/ws?WOPISrc=x&compat=/ws',
+    '/cool/0X1/adminws', '/browser/dist/COOL/0x2e2e2f61646d696e/admin.html', '/hosting/discovery/cool/0x1/x',
+    '/hosting/capabilities?cool/0x1', '/cool/clipboard?WOPISrc=cool/0x2f&Tag=t', '/remote.php/../cool/0x1/adminws',
+    '//cool/0x1/adminws',
+]
+
+# Nextcloud's own requests are not proxied to Collabora, so a folder or file whose path contains the same
+# letters is served as before.
+NEXTCLOUD_LOOKALIKES = [
+    ('/remote.php/dav/files/admin/cool/0x1f.txt', ('fastcgi', 'unix:/run/php/php8.4-fpm.sock')),
+    ('/remote.php/webdav/School/Cool/0X01%20notes.md', ('fastcgi', 'unix:/run/php/php8.4-fpm.sock')),
+    ('/index.php/apps/files/files/12?dir=/cool/0xproject', ('fastcgi', 'unix:/run/php/php8.4-fpm.sock')),
+    ('/apps/files/files/12?dir=/cool/0xproject', ('rewrite', '/index.php$request_uri')),
 ]
 
 
@@ -272,6 +312,27 @@ class PublicPort(unittest.TestCase):
             for path in EDITING_PATHS:
                 self.assertEqual(route(block, path), ('proxy', COOLWSD), f'{label}: {path}')
 
+    def test_hex_form_answers_404(self):
+        for label, files in self.configs():
+            block = server(files['etc/nginx/conf.d/nextcloud-office.conf'])
+            for path in HEX_PATHS:
+                self.assertEqual(route(block, path), ('return', '404'), f'{label}: {path}')
+
+    def test_every_location_that_reaches_collabora_refuses_the_hex_form(self):
+        rule = ['if', ['($request_uri', '~*', 'cool/0x', ')'], [['return', ['404'], None]]]
+        for label, files in self.configs():
+            block = server(files['etc/nginx/conf.d/nextcloud-office.conf'])
+            proxied = [loc for loc in locations(block) if ['proxy_pass', [COOLWSD], None] in loc[2]]
+            self.assertEqual(sorted(loc[1] for loc in proxied), ['/browser/', '/cool/', '/hosting/'], label)
+            for loc in proxied:
+                self.assertIn(rule, loc[2], f'{label}: location {loc[1]}')
+
+    def test_nextcloud_paths_with_the_same_letters_are_unchanged(self):
+        for label, files in self.configs():
+            block = server(files['etc/nginx/conf.d/nextcloud-office.conf'])
+            for path, expected in NEXTCLOUD_LOOKALIKES:
+                self.assertEqual(route(block, path), expected, f'{label}: {path}')
+
     def test_nextcloud_is_unchanged(self):
         for label, files in self.configs():
             block = server(files['etc/nginx/conf.d/nextcloud-office.conf'])
@@ -295,6 +356,12 @@ class PublicPort(unittest.TestCase):
         self.assertEqual(route(block, '/b/y'), ('return', '2'))
         self.assertEqual(route(block, '/c'), ('return', '5'))
         self.assertEqual(nginx_uri('/a//b/./c/../d%2Fe?x=/y'), '/a/b/d/e')
+        # An `if` inside a location runs before its proxy_pass and sees the raw URI, query included.
+        block = server('server { location ^~ /d/ { proxy_pass p; if ($request_uri ~* "x/0x") { return 7; } } }')
+        self.assertEqual(route(block, '/d/a'), ('proxy', 'p'))
+        self.assertEqual(route(block, '/d/X/0X1'), ('return', '7'))
+        self.assertEqual(route(block, '/d/a?b=x/0x'), ('return', '7'))
+        self.assertEqual(route(block, '/q/../d/x/0x'), ('return', '7'))
 
 
 class IngressPort(unittest.TestCase):
@@ -343,6 +410,61 @@ class CollaboraLogin(unittest.TestCase):
             calls = self.coolconfig(admin)
             self.assertFalse([c for c in calls if c.startswith('coolconfig set admin_console.enable ')], calls)
             self.assertIn('coolconfig set admin_console.enable_pam false', calls)
+
+    def argv(self, admin, stub='printf "%s|" "$@" >> "$CALL_LOG"; echo >> "$CALL_LOG"'):
+        """(result, each coolconfig call's arguments as a list): empty arguments stay visible."""
+        result, calls, _ = run_script(RC / 'init-collabora-config/run', env_for('https', admin),
+                                      {'coolconfig': stub, 'systemctl': ':'}, ['/run'])
+        return result, [c.split('|')[:-1] for c in calls]
+
+    def test_off_or_unset_leaves_no_admin_username(self):
+        # Collabora refuses every admin login when the username is empty, before it checks any password,
+        # including a hashed secure_password left in coolwsd.xml.
+        for admin in ('false', None, 'yes'):
+            result, calls = self.argv(admin)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual([c for c in calls if c[1] == 'admin_console.username'],
+                             [['set', 'admin_console.username', '']], admin)
+            self.assertNotIn(ADMIN_USER, sum(calls, []), admin)
+            self.assertNotIn(ADMIN_PASS, sum(calls, []), admin)
+        result, calls = self.argv('true')
+        self.assertEqual([c for c in calls if c[1] == 'admin_console.username'],
+                         [['set', 'admin_console.username', ADMIN_USER]])
+
+    def test_a_failed_admin_setting_stops_the_script(self):
+        # Without `|| true`: s6 then does not start coolwsd (it depends on this script), instead of
+        # running with whatever login an earlier start left in coolwsd.xml.
+        for key in ('admin_console.username', 'admin_console.password', 'admin_console.enable_pam'):
+            stub = f'printf "%s|" "$@" >> "$CALL_LOG"; echo >> "$CALL_LOG"; [ "$2" != {key} ] || exit 1'
+            for admin in ('true', 'false'):
+                result, calls = self.argv(admin, stub)
+                self.assertNotEqual(result.returncode, 0, f'{key} {admin}')
+                self.assertEqual(calls[-1][1], key, f'{key} {admin}: stops at the failed setting')
+
+    def coolwsd_args(self, admin):
+        result, calls, _ = run_script(RC / 'svc-coolwsd/run', env_for('https', admin),
+                                      {'woow-coolwsd-run': 'for a in "$@"; do printf "arg:%s\\n" "$a" >> "$CALL_LOG"; done',
+                                       'chown': ':'},
+                                      ['/run', '/data', '/var/cache'])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return [c[4:] for c in calls if c.startswith('arg:')]
+
+    def test_coolwsd_command_line_settles_the_login(self):
+        # --o: settings outrank coolwsd.xml, so a leftover username, password or PAM setting there cannot
+        # turn the login back on.
+        for admin in ('false', None, 'yes'):
+            args = self.coolwsd_args(admin)
+            self.assertIn('--o:admin_console.username=', args, admin)
+            self.assertIn('--o:admin_console.enable_pam=false', args, admin)
+        args = self.coolwsd_args('true')
+        self.assertFalse([a for a in args if a.startswith('--o:admin_console.username')], args)
+        self.assertIn('--o:admin_console.enable_pam=false', args)
+        self.assertFalse([a for a in args if 'password' in a or ADMIN_PASS in a or ADMIN_USER in a], args)
+
+    def test_coolwsd_keeps_hex_urls_off(self):
+        # The public port refuses cool/0x<hex> URIs; the editor uses them only with hexify_embedded_urls.
+        for admin in ('true', 'false'):
+            self.assertIn('--o:hexify_embedded_urls=false', self.coolwsd_args(admin))
 
 
 if __name__ == '__main__':

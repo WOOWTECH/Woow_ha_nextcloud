@@ -54,11 +54,16 @@ server {
     # - Websocket and metrics: Collabora routes /cool/ on the raw request URI, path and query split alike
     #   (/cool/?adminws), after decoding /cool/0x<hex> (61646d696e7773 adminws, 6765744d657472696373
     #   getMetrics, 2f /, 3f ?), so the check is on \$request_uri for every location.
+    # - Hex form: Collabora rewrites the raw URI before routing it wherever it contains cool/0x<hex>, so the
+    #   three locations that proxy to Collabora answer 404 for any such URI. Editing never sends it here:
+    #   the editor uses that form only with hexify_embedded_urls, which svc-coolwsd keeps off. Nextcloud's
+    #   own paths (WebDAV, Files) are not proxied to Collabora and are not affected.
     if (\$request_uri ~* "^/cool/(?:0x(?:2f|3f)*)?[/?]*(?:adminws|getmetrics|61646d696e7773|6765744d657472696373)") { return 404; }
     location ^~ /collabora-admin { return 404; }
     location ^~ /browser/dist/admin/ { return 404; }
 
     location ^~ /hosting/ {
+        if (\$request_uri ~* "cool/0x") { return 404; }
         proxy_pass http://127.0.0.1:9980;
         proxy_set_header Host \$host;
         proxy_set_header X-Forwarded-Host \$host;
@@ -66,6 +71,7 @@ server {
         proxy_set_header X-Forwarded-For 127.0.0.1;
     }
     location ^~ /browser/ {
+        if (\$request_uri ~* "cool/0x") { return 404; }
         location ~* ^/browser/[^/]+/admin/admin(?!integratorsettings\.html) { return 404; }
         proxy_pass http://127.0.0.1:9980;
         proxy_set_header Host \$host;
@@ -77,6 +83,7 @@ server {
         add_header Content-Security-Policy "frame-ancestors 'self' ${PUBLIC_URL} ${HA_PUBLIC_URL} https://woowtech-ha.woowtech.io https://tech-ha.woowtech.io http://100.85.247.107:8123 http://homeassistant:8123" always;
     }
     location ^~ /cool/ {
+        if (\$request_uri ~* "cool/0x") { return 404; }
         proxy_pass http://127.0.0.1:9980;
         proxy_http_version 1.1;
         proxy_set_header Upgrade \$http_upgrade;
