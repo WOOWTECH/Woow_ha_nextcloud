@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.11
+
+- 設定頁補上英文與繁體中文的名稱和說明（之前沒有翻譯檔，只顯示 `ADMIN_PASS` 這類原始名稱）。說明照實寫出每個設定何時生效；`TZ`、`trusted_domains`、`trusted_proxies`、`SMTP_*`、`MAIL_*`、`ENABLE_COLLABORA_ADMIN` 目前版本沒有使用，說明裡直接寫明（寄信請在 Nextcloud 管理設定裡設）。
+- 新增「PHP 記憶體上限」`PHP_MEMORY_LIMIT`（512M／1G／2G）與「上傳大小上限」`PHP_UPLOAD_LIMIT`（512M～16G），同時套用到 php-fpm 與 `occ`，重新啟動 add-on 後生效。預設 1G、16G，就是之前版本一直在用的值（1024M＝1G），升級後不會改變。
+- 「公開網址」`NEXTCLOUD_PUBLIC_URL` 與「Home Assistant 網址」`HA_PUBLIC_URL` 不再預設成 WOOWTECH 自己的網址（woowtech-nextcloud.woowtech.io／woowtech-ha.woowtech.io），新安裝不會再連到我們的網域。已經存過設定的安裝保留原本的值，不受影響。
+- 「公開網址」改為選填：留空時自動使用 Home Assistant 主機的區網位址加 8000/tcp 的對外埠（例如 `http://192.168.1.10:18080`，從 Supervisor 讀取；讀不到時用 `http://homeassistant.local:18080`），只能在區網使用，啟動記錄會寫出實際使用的網址。要從外部連線，請在設定頁打開「顯示未使用的選填設定」後填入公開網址。
+- Nextcloud 版本不變（35.0.1）。
+
 ## 0.2.10
 
 - 開機後不久（Office 設定還在跑時）停止 add-on，不再要 7.5–11 秒、不再被強制結束（exit 137）。Office（richdocuments）的設定會執行 `occ` 指令，首次安裝時還有 `occ app:install richdocuments`（下載 app）；原本停止時只有外層的 script 結束，正在跑的 `occ` 留下來，PostgreSQL 預設的停止方式（smart shutdown）會等所有連線結束才關，整個停止就跟著等，超過 Supervisor 的 10 秒被 SIGKILL。現在停止時連同設定啟動的所有 process 一起結束（最多等 2 秒），被中斷的設定在下次啟動時重跑。
