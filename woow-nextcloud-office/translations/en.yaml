@@ -1,11 +1,5 @@
 ---
 configuration:
-  TZ:
-    name: Time zone
-    description: >-
-      Not used by this version: the container follows Home Assistant's system
-      time zone, and the Nextcloud web pages show times according to each user's
-      browser and personal settings.
   NEXTCLOUD_PUBLIC_URL:
     name: Public URL
     description: >-
@@ -82,62 +76,10 @@ configuration:
   ENABLE_COLLABORA_ADMIN:
     name: Enable the Collabora admin console
     description: >-
-      Not used by this version.
-  trusted_domains:
-    name: Trusted domains
-    description: >-
-      Not used by this version. The add-on sets Nextcloud's trusted domains itself
-      on every start: the public URL's host, localhost, 127.0.0.1 and homeassistant.
-  trusted_proxies:
-    name: Trusted proxies
-    description: >-
-      Not used by this version. The add-on adds 127.0.0.1 and Home Assistant's
-      Ingress proxy (172.30.32.2) to Nextcloud's trusted proxies itself on every
-      start.
-  SMTP_HOST:
-    name: SMTP host
-    description: >-
-      Not used by this version; set up outgoing mail in Nextcloud under
-      Administration settings → Basic settings → Email server.
-  SMTP_SECURE:
-    name: SMTP encryption
-    description: >-
-      Not used by this version; set up outgoing mail in Nextcloud under
-      Administration settings → Basic settings → Email server.
-  SMTP_PORT:
-    name: SMTP port
-    description: >-
-      Not used by this version; set up outgoing mail in Nextcloud under
-      Administration settings → Basic settings → Email server.
-  SMTP_AUTH:
-    name: SMTP authentication required
-    description: >-
-      Not used by this version; set up outgoing mail in Nextcloud under
-      Administration settings → Basic settings → Email server.
-  SMTP_AUTHTYPE:
-    name: SMTP authentication method
-    description: >-
-      Not used by this version; set up outgoing mail in Nextcloud under
-      Administration settings → Basic settings → Email server.
-  SMTP_USER:
-    name: SMTP username
-    description: >-
-      Not used by this version; set up outgoing mail in Nextcloud under
-      Administration settings → Basic settings → Email server.
-  SMTP_PASS:
-    name: SMTP password
-    description: >-
-      Not used by this version; set up outgoing mail in Nextcloud under
-      Administration settings → Basic settings → Email server.
-  MAIL_FROM_ADDRESS:
-    name: Sender name (before @)
-    description: >-
-      Not used by this version; set up outgoing mail in Nextcloud under
-      Administration settings → Basic settings → Email server.
-  MAIL_DOMAIN:
-    name: Sender domain (after @)
-    description: >-
-      Not used by this version; set up outgoing mail in Nextcloud under
-      Administration settings → Basic settings → Email server.
+      When on, Collabora's own login accepts COLLABORA_ADMIN_USER /
+      COLLABORA_ADMIN_PASS (reachable from the Home Assistant host only; the public
+      URL does not serve the admin page). When off, the password changes to a
+      random one on every start, so nobody can log in. Takes effect when the add-on
+      restarts.
 network:
   8000/tcp: Nextcloud web (direct HTTP); point a tunnel or reverse proxy here

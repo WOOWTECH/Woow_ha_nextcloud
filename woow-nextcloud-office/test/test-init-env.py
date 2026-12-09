@@ -47,7 +47,7 @@ class InitEnv(unittest.TestCase):
             (root / 'data/postgres/base/1').write_text('')
             (root / 'data/redis/dump.rdb').write_text('')
             text = SCRIPT.read_text()
-            # /etc/php: init-env writes the PHP limits there (0.2.11).
+            # /etc/php: init-env writes the PHP limits there (0.2.12).
             for prefix in ['/data', '/run', '/share', '/etc/php']:
                 text = text.replace(prefix, str(root) + prefix)
             text = text.replace('#!/command/with-contenv bash', '#!/bin/bash')

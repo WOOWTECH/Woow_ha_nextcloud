@@ -1,10 +1,5 @@
 ---
 configuration:
-  TZ:
-    name: 時區
-    description: >-
-      目前版本沒有使用此欄位：容器時區自動跟隨 Home Assistant 的系統時區，
-      Nextcloud 網頁的時間依使用者的瀏覽器與個人設定顯示。
   NEXTCLOUD_PUBLIC_URL:
     name: 公開網址
     description: >-
@@ -72,61 +67,8 @@ configuration:
   ENABLE_COLLABORA_ADMIN:
     name: 啟用 Collabora 管理主控台
     description: >-
-      目前版本沒有使用此開關。
-  trusted_domains:
-    name: 信任網域
-    description: >-
-      目前版本沒有使用此設定。add-on 每次啟動會自行設定 Nextcloud 的信任網域：
-      公開網址的主機、localhost、127.0.0.1 與 homeassistant。
-  trusted_proxies:
-    name: 信任代理
-    description: >-
-      目前版本沒有使用此設定。add-on 每次啟動會自行把 127.0.0.1 與
-      Home Assistant 的 Ingress 代理（172.30.32.2）加入 Nextcloud 的信任代理。
-  SMTP_HOST:
-    name: SMTP 主機
-    description: >-
-      目前版本沒有使用此設定；請在 Nextcloud「管理設定 → 基本設定 →
-      電子郵件伺服器」設定寄信。
-  SMTP_SECURE:
-    name: SMTP 加密方式
-    description: >-
-      目前版本沒有使用此設定；請在 Nextcloud「管理設定 → 基本設定 →
-      電子郵件伺服器」設定寄信。
-  SMTP_PORT:
-    name: SMTP 連接埠
-    description: >-
-      目前版本沒有使用此設定；請在 Nextcloud「管理設定 → 基本設定 →
-      電子郵件伺服器」設定寄信。
-  SMTP_AUTH:
-    name: SMTP 需要驗證
-    description: >-
-      目前版本沒有使用此設定；請在 Nextcloud「管理設定 → 基本設定 →
-      電子郵件伺服器」設定寄信。
-  SMTP_AUTHTYPE:
-    name: SMTP 驗證方式
-    description: >-
-      目前版本沒有使用此設定；請在 Nextcloud「管理設定 → 基本設定 →
-      電子郵件伺服器」設定寄信。
-  SMTP_USER:
-    name: SMTP 帳號
-    description: >-
-      目前版本沒有使用此設定；請在 Nextcloud「管理設定 → 基本設定 →
-      電子郵件伺服器」設定寄信。
-  SMTP_PASS:
-    name: SMTP 密碼
-    description: >-
-      目前版本沒有使用此設定；請在 Nextcloud「管理設定 → 基本設定 →
-      電子郵件伺服器」設定寄信。
-  MAIL_FROM_ADDRESS:
-    name: 寄件者名稱（@ 前）
-    description: >-
-      目前版本沒有使用此設定；請在 Nextcloud「管理設定 → 基本設定 →
-      電子郵件伺服器」設定寄信。
-  MAIL_DOMAIN:
-    name: 寄件網域（@ 後）
-    description: >-
-      目前版本沒有使用此設定；請在 Nextcloud「管理設定 → 基本設定 →
-      電子郵件伺服器」設定寄信。
+      開啟時 Collabora 自己的登入接受 COLLABORA_ADMIN_USER／COLLABORA_ADMIN_PASS
+      （只能從 HA 主機進入，公開網址不提供管理頁）；關閉時每次啟動都換成隨機密碼，
+      無法登入。重新啟動 add-on 後生效。
 network:
   8000/tcp: Nextcloud 網頁（直接 HTTP）；Cloudflare Tunnel 或反向代理請轉送到此埠

@@ -2,7 +2,7 @@
 set -euo pipefail
 # No /share/nextcloud here: init-nextcloud-config creates the configured NEXTCLOUD_DATADIR.
 mkdir -p /run/woow-office /data/nextcloud/config /data/nextcloud/custom_apps /data/postgres /data/redis
-# NEXTCLOUD_PUBLIC_URL and HA_PUBLIC_URL have no default since 0.2.11 (they used to be WOOWTECH's own
+# NEXTCLOUD_PUBLIC_URL and HA_PUBLIC_URL have no default since 0.2.12 (they used to be WOOWTECH's own
 # hosts, which every new install inherited). Installs that saved options keep their value: Supervisor
 # only accepted a save with NEXTCLOUD_PUBLIC_URL in it while it was required. Without one, the public
 # URL is the Home Assistant host's LAN IPv4 with the host port of 8000/tcp, from the Supervisor API;
@@ -57,8 +57,8 @@ DEFAULT_PHONE_REGION='$(woow-options DEFAULT_PHONE_REGION TW)'
 ENABLE_COLLABORA='$(woow-options ENABLE_COLLABORA true)'
 ENABLE_COLLABORA_ADMIN='$(woow-options ENABLE_COLLABORA_ADMIN true)'
 ENV
-# PHP limits (0.2.11). The image's 99-woow-nextcloud-office.ini keeps the values every version up to
-# 0.2.10 ran with (memory_limit 1024M, upload_max_filesize/post_max_size 16G), which are also the option
+# PHP limits (0.2.12). The image's 99-woow-nextcloud-office.ini keeps the values every earlier version
+# ran with (memory_limit 1024M, upload_max_filesize/post_max_size 16G), which are also the option
 # defaults; zz-woow-options.ini sorts after it, so the options win, for php-fpm and the CLI (occ) alike.
 # Anything outside the lists Supervisor enforces falls back to those defaults.
 PHP_MEMORY_LIMIT="$(woow-options PHP_MEMORY_LIMIT 1G)"

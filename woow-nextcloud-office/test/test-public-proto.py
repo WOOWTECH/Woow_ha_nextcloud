@@ -67,7 +67,7 @@ class InitEnv(unittest.TestCase):
                 'woow-options': f'if [ "$1" = NEXTCLOUD_PUBLIC_URL ]; then echo "{public_url}"; else echo "$2"; fi',
                 'openssl': 'echo generated', 'chown': ':', 'chmod': ':', 'find': ':',
             }
-            # /etc/php: init-env writes the PHP limits there (0.2.11).
+            # /etc/php: init-env writes the PHP limits there (0.2.12).
             result, _ = run_script(RC / 'init-env/run', None, stubs, ['/data', '/run', '/share', '/etc/php'], root)
             self.assertEqual(result.returncode, 0, result.stderr)
             out = subprocess.run(['/bin/bash', '-c', 'source "$1"; printf "%s\\n%s\\n%s\\n" "$PUBLIC_PROTO" "$PUBLIC_URL" "$PUBLIC_HOST"',

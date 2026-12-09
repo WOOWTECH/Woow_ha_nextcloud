@@ -1,5 +1,5 @@
 name: Woow Nextcloud Office
-version: "0.2.11"
+version: "0.2.12"
 image: ghcr.io/woowtech/woow-ha-nextcloud-office-{arch}
 slug: woow-nextcloud-office
 description: Nextcloud with built-in PostgreSQL, Redis, and Collabora Online Office
@@ -36,7 +36,6 @@ tmpfs: true
 privileged:
   - SYS_ADMIN
 schema:
-  TZ: str?
   NEXTCLOUD_PUBLIC_URL: url?
   HA_PUBLIC_URL: url?
   ADMIN_USER: str
@@ -50,21 +49,7 @@ schema:
   COLLABORA_ADMIN_PASS: password
   ENABLE_COLLABORA: bool
   ENABLE_COLLABORA_ADMIN: bool
-  trusted_domains:
-    - str?
-  trusted_proxies:
-    - str?
-  SMTP_HOST: str?
-  SMTP_SECURE: list(STARTTLS|SSL)?
-  SMTP_PORT: port?
-  SMTP_AUTH: bool?
-  SMTP_AUTHTYPE: list(LOGIN|PLAIN)?
-  SMTP_USER: str?
-  SMTP_PASS: password?
-  MAIL_FROM_ADDRESS: str?
-  MAIL_DOMAIN: str?
 options:
-  TZ: Asia/Taipei
   ADMIN_USER: admin
   ADMIN_PASS: null
   db_password: null
@@ -76,8 +61,6 @@ options:
   COLLABORA_ADMIN_PASS: null
   ENABLE_COLLABORA: true
   ENABLE_COLLABORA_ADMIN: true
-  trusted_domains: []
-  trusted_proxies: []
 ports:
   8000/tcp: 18080
 ports_description:

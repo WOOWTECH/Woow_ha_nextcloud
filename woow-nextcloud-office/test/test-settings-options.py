@@ -1,7 +1,7 @@
-"""Settings parity (0.2.11): PHP limits, public URL without a WOOWTECH default, translations.
+"""Settings parity (0.2.12): PHP limits, public URL without a WOOWTECH default, translations.
 
 - PHP_MEMORY_LIMIT (512M|1G|2G) and PHP_UPLOAD_LIMIT (512M..16G) are written by init-env to
-  zz-woow-options.ini for php-fpm and the CLI. The defaults are what the image ran with up to 0.2.10
+  zz-woow-options.ini for php-fpm and the CLI. The defaults are what the image ran with before 0.2.12
   (99-woow-nextcloud-office.ini: memory_limit 1024M, upload 16G), so an upgrade changes nothing.
 - NEXTCLOUD_PUBLIC_URL and HA_PUBLIC_URL have no default any more. An empty public URL becomes the
   Home Assistant host's LAN address with the host port of 8000/tcp (Supervisor API), or
@@ -10,6 +10,7 @@
 
 The real init-env runs with stubbed commands in a temp directory (same approach as test-init-env.py).
 """
+import json
 import os
 import subprocess
 import tempfile
@@ -20,6 +21,7 @@ import yaml
 
 BASE = Path(__file__).resolve().parents[1]
 SCRIPT = BASE / 'rootfs/etc/s6-overlay/s6-rc.d/init-env/run'
+WOOW_OPTIONS = BASE / 'rootfs/usr/local/bin/woow-options'
 CONFIG = yaml.safe_load((BASE / 'config.yaml').read_text())
 
 NETWORK_INFO = ('{"result":"ok","data":{"interfaces":['
@@ -28,8 +30,11 @@ NETWORK_INFO = ('{"result":"ok","data":{"interfaces":['
 ADDON_INFO = '{"result":"ok","data":{"network":{"8000/tcp":28000}}}'
 
 
-def run_init_env(options, supervisor=None):
-    """Run init-env with the given options; supervisor = (network/info, addons/self/info) bodies or None."""
+def run_init_env(options, supervisor=None, options_json=None):
+    """Run init-env with the given options; supervisor = (network/info, addons/self/info) bodies or None.
+
+    options_json: instead of the woow-options stub, write this dict to /data/options.json and use the real
+    woow-options helper on it."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         bindir = root / 'bin'
@@ -62,6 +67,11 @@ def run_init_env(options, supervisor=None):
             p.chmod(0o700)
         for d in ['run/postgresql', 'run/redis', 'data/postgres', 'data/redis']:
             (root / d).mkdir(parents=True)
+        if options_json is not None:
+            (root / 'data/options.json').write_text(json.dumps(options_json))
+            helper = bindir / 'woow-options'
+            helper.write_text(WOOW_OPTIONS.read_text().replace('/data/options.json', str(root / 'data/options.json')))
+            helper.chmod(0o700)
         text = SCRIPT.read_text()
         for prefix in ['/data', '/run', '/share', '/etc/php']:
             text = text.replace(prefix, str(root) + prefix)
@@ -162,6 +172,52 @@ class PhpLimits(unittest.TestCase):
     def test_options_file_sorts_after_the_image_defaults(self):
         # PHP reads conf.d in byte order (php_alphasort, C collation): later files win.
         self.assertLess('99-woow-nextcloud-office.ini', 'zz-woow-options.ini')
+
+
+# Removed in 0.2.12: options the add-on never read. TZ and trusted_* had options defaults in 0.2.10, so the
+# Store's upgrade comparison calls their removal option-removed; the others were schema-only (schema-removed).
+REMOVED = {'TZ': 'option-removed', 'trusted_domains': 'option-removed', 'trusted_proxies': 'option-removed',
+           'SMTP_HOST': 'schema-removed', 'SMTP_SECURE': 'schema-removed', 'SMTP_PORT': 'schema-removed',
+           'SMTP_AUTH': 'schema-removed', 'SMTP_AUTHTYPE': 'schema-removed', 'SMTP_USER': 'schema-removed',
+           'SMTP_PASS': 'schema-removed', 'MAIL_FROM_ADDRESS': 'schema-removed', 'MAIL_DOMAIN': 'schema-removed'}
+
+
+class RemovedOptions(unittest.TestCase):
+    """Installs that saved the removed options keep starting.
+
+    Supervisor validates the saved options against the new version's schema before it writes options.json:
+    an option the schema no longer declares is left out with a warning ("Option '...' does not exist in the
+    schema", supervisor/apps/options.py), never an error, and the update check (test_update_schema) uses the
+    same validation. The upgrade test (upgrade-check/options.yaml) starts 0.2.10 with them set; the image
+    smoke test keeps a few in options.json. Here: config, translations, the upgrade notes, and init-env with
+    the real woow-options on an options.json that still has them.
+    """
+
+    def test_gone_from_config_and_translations(self):
+        for key in REMOVED:
+            self.assertNotIn(key, CONFIG['schema'])
+            self.assertNotIn(key, CONFIG['options'])
+            for lang in ('en', 'zh-Hant'):
+                conf = yaml.safe_load((BASE / f'translations/{lang}.yaml').read_text())['configuration']
+                self.assertNotIn(key, conf, lang)
+
+    def test_declared_in_the_upgrade_notes(self):
+        notes = yaml.safe_load((BASE / 'upgrade-notes.yaml').read_text())
+        breaking = notes[CONFIG['version']]['breaking']
+        declared = {entry['key']: entry['change'] for entry in breaking}
+        self.assertEqual(declared, REMOVED)
+        for entry in breaking:
+            self.assertTrue(str(entry.get('migration', '')).strip(), entry['key'])
+
+    def test_init_env_ignores_them_in_options_json(self):
+        saved = {'TZ': 'Asia/Tokyo', 'trusted_domains': ['cloud.example.invalid'], 'trusted_proxies': ['10.0.0.0/8'],
+                 'SMTP_HOST': 'smtp.example.invalid', 'SMTP_PORT': 587, 'SMTP_PASS': 'synthetic',
+                 'MAIL_DOMAIN': 'example.invalid',
+                 'NEXTCLOUD_PUBLIC_URL': 'https://cloud.example.invalid', 'PHP_MEMORY_LIMIT': '2G'}
+        result, values, ini, _ = run_init_env({}, options_json=saved)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(values['PUBLIC_URL'], 'https://cloud.example.invalid')
+        self.assertEqual(ini['fpm'], 'memory_limit=2G\nupload_max_filesize=16G\npost_max_size=16G\n')
 
 
 class Translations(unittest.TestCase):
