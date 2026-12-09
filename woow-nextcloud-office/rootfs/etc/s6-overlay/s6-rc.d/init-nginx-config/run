@@ -53,12 +53,14 @@ server {
     #   adminIntegratorSettings.html (Nextcloud's Office settings embed it with a WOPI token).
     # - Websocket and metrics: Collabora routes /cool/ on the raw request URI, path and query split alike
     #   (/cool/?adminws), after decoding /cool/0x<hex> (61646d696e7773 adminws, 6765744d657472696373
-    #   getMetrics, 2f /, 3f ?), so the check is on \$request_uri for every location.
+    #   getMetrics, 2f /, 3f ?), so the check is on \$request_uri for every location. Any number of leading
+    #   slashes: \$request_uri keeps them (location matching merges them) and newer Collabora collapses them;
+    #   an absolute-form request line (GET http://host//cool/...) gives the same \$request_uri.
     # - Hex form: Collabora rewrites the raw URI before routing it wherever it contains cool/0x<hex>, so the
     #   three locations that proxy to Collabora answer 404 for any such URI. Editing never sends it here:
     #   the editor uses that form only with hexify_embedded_urls, which svc-coolwsd keeps off. Nextcloud's
     #   own paths (WebDAV, Files) are not proxied to Collabora and are not affected.
-    if (\$request_uri ~* "^/cool/(?:0x(?:2f|3f)*)?[/?]*(?:adminws|getmetrics|61646d696e7773|6765744d657472696373)") { return 404; }
+    if (\$request_uri ~* "^/+cool/(?:0x(?:2f|3f)*)?[/?]*(?:adminws|getmetrics|61646d696e7773|6765744d657472696373)") { return 404; }
     location ^~ /collabora-admin { return 404; }
     location ^~ /browser/dist/admin/ { return 404; }
 
