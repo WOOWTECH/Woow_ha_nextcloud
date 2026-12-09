@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.11
+
+- Collabora 管理主控台不再經由公開網址提供，nginx 也不再替任何請求帶入管理帳密：port 8000（公開網址，也是區網的對外埠）上的 `/collabora-admin/`、`/browser/dist/admin/` 與 `/browser/<版本>/admin/` 下的管理頁、管理用 websocket `/cool/adminws` 與 `/cool/getMetrics` 一律回 404。文件編輯（`/cool/…` websocket、`/browser/…` 編輯器檔案）、`/hosting/discovery`、`/hosting/capabilities` 與 Nextcloud「管理設定 → Office」裡的 Collabora 設定頁不受影響。
+- `ENABLE_COLLABORA_ADMIN` 開始生效：開啟時 Collabora 自己的登入接受 `COLLABORA_ADMIN_USER`／`COLLABORA_ADMIN_PASS`；關閉時每次啟動都換成沒人知道的隨機密碼，無法登入。管理主控台只能從 Home Assistant 主機連進 add-on 內部使用，做法見 DOCS.md。
+- 有設定公開網址（tunnel／反向代理）的安裝建議更新。
+- Nextcloud 版本不變（35.0.1）。
+
 ## 0.2.10
 
 - 開機後不久（Office 設定還在跑時）停止 add-on，不再要 7.5–11 秒、不再被強制結束（exit 137）。Office（richdocuments）的設定會執行 `occ` 指令，首次安裝時還有 `occ app:install richdocuments`（下載 app）；原本停止時只有外層的 script 結束，正在跑的 `occ` 留下來，PostgreSQL 預設的停止方式（smart shutdown）會等所有連線結束才關，整個停止就跟著等，超過 Supervisor 的 10 秒被 SIGKILL。現在停止時連同設定啟動的所有 process 一起結束（最多等 2 秒），被中斷的設定在下次啟動時重跑。

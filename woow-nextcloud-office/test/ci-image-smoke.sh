@@ -25,6 +25,18 @@ docker logs nc-smoke 2>&1 | grep -q "legacy-services successfully started" || { 
 status=$(docker exec nc-smoke curl -fsS -H 'Host: localhost' http://127.0.0.1:8000/status.php)
 echo "$status"
 python3 -c "import json,sys; s=json.loads(sys.argv[1]); assert s['installed'] and not s['maintenance'] and s['versionstring']==sys.argv[2], s" "$status" "$EXPECT_NC"
+# Port 8000 (the public URL) does not serve Collabora's admin console and adds no credentials (0.2.11).
+# Collabora is off here, so nginx's own 404 and a proxied path (502, nothing on 9980) tell its routing apart.
+docker exec nc-smoke nginx -t
+code() { docker exec nc-smoke curl -s --path-as-is -o /dev/null -w '%{http_code}' "http://127.0.0.1:8000$1"; }
+for path in /collabora-admin/ /browser/dist/admin/admin.html /browser/0123abcd/admin/admin.html /cool/adminws '/cool/?adminws' \
+            /cool/getMetrics /cool/0x61646d696e7773 /cool/adminws/../../hosting/discovery; do
+  [[ "$(code "$path")" == 404 ]] || { echo "port 8000 $path: expected 404" >&2; exit 1; }
+done
+for path in /hosting/discovery /hosting/capabilities /browser/0123abcd/admin/adminIntegratorSettings.html /browser/0123abcd/cool.html /cool/0x68747470/ws; do
+  [[ "$(code "$path")" == 502 ]] || { echo "port 8000 $path: expected 502 (proxied to Collabora)" >&2; exit 1; }
+done
+if docker exec nc-smoke grep -rqi authorization /etc/nginx/nginx.conf /etc/nginx/conf.d; then echo "nginx sets an Authorization header" >&2; exit 1; fi
 docker exec nc-smoke test -f /data/nextcloud/config/apps.config.php
 modes=$(docker exec nc-smoke stat -c '%a' /data/nextcloud/config /data/nextcloud/config/config.php /share/nextcloud | tr '\n' ' ')
 [[ "$modes" == "750 640 770 " ]] || { echo "unexpected modes (config dir, config.php, data dir): $modes" >&2; exit 1; }

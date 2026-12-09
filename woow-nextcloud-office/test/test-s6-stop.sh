@@ -17,7 +17,8 @@
 #      (smart) shutdown waited for its connection: 7.5-11.2 s on the reference boxes, often 137
 #      (pipeline unattended-pipeline/312);
 #   3. on the next start (no delay) richdocuments ends up enabled with the WOPI settings, and
-#      a stop after that is also clean.
+#      a stop after that is also clean;
+#   4. before that stop: port 8000 answers 404 for Collabora's admin console (0.2.11).
 set -euo pipefail
 IMAGE=$1
 OCC_DELAY=${OCC_DELAY:-20}
@@ -102,5 +103,29 @@ for _ in $(seq 1 90); do
 done
 [[ -n "$ok" ]] || fail "boot 2: richdocuments not enabled or WOPI settings wrong"
 echo "richdocuments enabled, WOPI settings OK"
+# 4. Collabora's admin console is not served on port 8000, the public URL, even with its own login
+# (0.2.11); editing paths reach coolwsd unchanged (same status as asking coolwsd directly); with
+# ENABLE_COLLABORA_ADMIN false Collabora does not accept COLLABORA_ADMIN_PASS. Status codes only.
+code() { docker exec "$NAME" curl -s --path-as-is -o /dev/null -w '%{http_code}' "$@"; }
+ws=(-H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==')
+admin="$(jq -r '.COLLABORA_ADMIN_USER + ":" + .COLLABORA_ADMIN_PASS' "$work/data/options.json")"
+hash=$(docker exec "$NAME" curl -fsS http://127.0.0.1:9980/hosting/discovery | grep -oE '/browser/[0-9a-f]+/cool\.html' | sort -u | head -n1 | cut -d/ -f3 || true)
+[[ -n "$hash" ]] || fail "no /browser/<hash>/cool.html in coolwsd's discovery"
+for path in /collabora-admin/ /browser/dist/admin/admin.html "/browser/$hash/admin/admin.html" "/browser/$hash/admin/adminSettings.html" \
+            /cool/getMetrics '/cool/?getMetrics' /cool/0x6765744d657472696373; do
+  [[ "$(code -u "$admin" "http://127.0.0.1:8000$path")" == 404 ]] || fail "port 8000 $path is not 404"
+done
+for path in /cool/adminws '/cool/?adminws' /cool/0x61646d696e7773 /cool/adminws/../../hosting/discovery; do
+  [[ "$(code "${ws[@]}" "http://127.0.0.1:8000$path")" == 404 ]] || fail "port 8000 $path (websocket) is not 404"
+done
+for path in /hosting/discovery /hosting/capabilities; do
+  [[ "$(code "http://127.0.0.1:8000$path")" == 200 ]] || fail "port 8000 $path is not 200"
+done
+for path in "/browser/$hash/admin/adminIntegratorSettings.html" "/browser/$hash/admin-bundle.js" "/browser/$hash/admin/css/admin.css"; do
+  a=$(code "http://127.0.0.1:8000$path"); b=$(code "http://127.0.0.1:9980$path")
+  [[ "$a" == "$b" ]] || fail "port 8000 $path: $a, coolwsd directly: $b"
+done
+[[ "$(code -u "$admin" http://127.0.0.1:9980/cool/getMetrics)" == 401 ]] || fail "ENABLE_COLLABORA_ADMIN is false, but Collabora accepts COLLABORA_ADMIN_PASS"
+echo "Collabora admin console: 404 on port 8000, editing paths proxied, admin login off"
 stop_clean "$since2" "after richdocuments configuration" || fail "stop after richdocuments configuration was not clean"
 echo "s6 stop OK: $IMAGE"
