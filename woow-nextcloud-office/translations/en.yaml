@@ -61,11 +61,13 @@ configuration:
   COLLABORA_ADMIN_USER:
     name: Collabora admin username
     description: >-
-      Username of the Collabora Online admin console, applied on every start.
+      Username for Collabora Online's own admin login, applied on every start
+      while "Enable the Collabora admin console" is on; not used when it is off.
   COLLABORA_ADMIN_PASS:
     name: Collabora admin password
     description: >-
-      Password of the Collabora Online admin console, applied on every start.
+      Password for Collabora Online's own admin login, applied on every start
+      while "Enable the Collabora admin console" is on; not used when it is off.
   ENABLE_COLLABORA:
     name: Enable online documents (Collabora)
     description: >-
@@ -78,8 +80,8 @@ configuration:
     description: >-
       When on, Collabora's own login accepts COLLABORA_ADMIN_USER /
       COLLABORA_ADMIN_PASS (reachable from the Home Assistant host only; the public
-      URL does not serve the admin page). When off, the password changes to a
-      random one on every start, so nobody can log in. Takes effect when the add-on
-      restarts.
+      URL does not serve the admin page). When off, the admin username is set to
+      empty and the password to a new random one on every start, so nobody can log
+      in. Takes effect when the add-on restarts.
 network:
   8000/tcp: Nextcloud web (direct HTTP); point a tunnel or reverse proxy here

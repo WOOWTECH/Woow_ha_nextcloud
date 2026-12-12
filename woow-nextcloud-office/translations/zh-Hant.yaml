@@ -53,11 +53,13 @@ configuration:
   COLLABORA_ADMIN_USER:
     name: Collabora 管理帳號
     description: >-
-      Collabora Online 管理主控台的帳號，每次啟動時套用。
+      Collabora Online 自己的管理登入帳號。
+      「啟用 Collabora 管理主控台」開啟時每次啟動套用，關閉時不使用。
   COLLABORA_ADMIN_PASS:
     name: Collabora 管理密碼
     description: >-
-      Collabora Online 管理主控台的密碼，每次啟動時套用。
+      Collabora Online 自己的管理登入密碼。
+      「啟用 Collabora 管理主控台」開啟時每次啟動套用，關閉時不使用。
   ENABLE_COLLABORA:
     name: 啟用線上文件（Collabora）
     description: >-
@@ -68,7 +70,8 @@ configuration:
     name: 啟用 Collabora 管理主控台
     description: >-
       開啟時 Collabora 自己的登入接受 COLLABORA_ADMIN_USER／COLLABORA_ADMIN_PASS
-      （只能從 HA 主機進入，公開網址不提供管理頁）；關閉時每次啟動都換成隨機密碼，
-      無法登入。重新啟動 add-on 後生效。
+      （只能從 HA 主機進入，公開網址不提供管理頁）；
+      關閉時每次啟動都把管理帳號設為空白、密碼換成隨機值，無法登入。
+      重新啟動 add-on 後生效。
 network:
   8000/tcp: Nextcloud 網頁（直接 HTTP）；Cloudflare Tunnel 或反向代理請轉送到此埠

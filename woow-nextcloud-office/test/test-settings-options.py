@@ -174,7 +174,7 @@ class PhpLimits(unittest.TestCase):
         self.assertLess('99-woow-nextcloud-office.ini', 'zz-woow-options.ini')
 
 
-# Removed in 0.2.12: options the add-on never read. TZ and trusted_* had options defaults in 0.2.10, so the
+# Removed in 0.2.12: options the add-on never read. TZ and trusted_* had options defaults up to 0.2.11, so the
 # Store's upgrade comparison calls their removal option-removed; the others were schema-only (schema-removed).
 REMOVED = {'TZ': 'option-removed', 'trusted_domains': 'option-removed', 'trusted_proxies': 'option-removed',
            'SMTP_HOST': 'schema-removed', 'SMTP_SECURE': 'schema-removed', 'SMTP_PORT': 'schema-removed',
@@ -188,9 +188,9 @@ class RemovedOptions(unittest.TestCase):
     Supervisor validates the saved options against the new version's schema before it writes options.json:
     an option the schema no longer declares is left out with a warning ("Option '...' does not exist in the
     schema", supervisor/apps/options.py), never an error, and the update check (test_update_schema) uses the
-    same validation. The upgrade test (upgrade-check/options.yaml) starts 0.2.10 with them set; the image
-    smoke test keeps a few in options.json. Here: config, translations, the upgrade notes, and init-env with
-    the real woow-options on an options.json that still has them.
+    same validation. The upgrade test (upgrade-check/options.yaml) starts the latest Release with them set;
+    the image smoke test keeps a few in options.json. Here: config, translations, the upgrade notes, and
+    init-env with the real woow-options on an options.json that still has them.
     """
 
     def test_gone_from_config_and_translations(self):
