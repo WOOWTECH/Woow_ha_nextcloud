@@ -203,7 +203,8 @@ class RemovedOptions(unittest.TestCase):
 
     def test_declared_in_the_upgrade_notes(self):
         notes = yaml.safe_load((BASE / 'upgrade-notes.yaml').read_text())
-        breaking = notes[CONFIG['version']]['breaking']
+        # 0.2.12 removed them; later versions declare only their own breaking changes.
+        breaking = notes['0.2.12']['breaking']
         declared = {entry['key']: entry['change'] for entry in breaking}
         self.assertEqual(declared, REMOVED)
         for entry in breaking:
